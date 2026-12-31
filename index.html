@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>기타 마이크 튜너 & 메트로놈</title>
+<style>
+:root {
+  --bg: #141210;
+  --surface: #1E1A17;
+  --surface-2: #28231E;
+  --border: #3A322B;
+  --ink: #F5EFE6;
+  --ink-dim: #A89C8E;
+  --brass: #E8A849;
+  --brass-dim: rgba(232, 168, 73, 0.16);
+  --emerald: #42D6A4;
+  --emerald-dim: rgba(66, 214, 164, 0.16);
+  --coral: #E96B59;
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0; padding: 0;
+  background: var(--bg); color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  min-height: 100%; overflow-x: hidden;
+}
+
+body {
+  padding: 16px 16px calc(32px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: center;
+}
+
+.app { width: 100%; max-width: 960px; display: flex; flex-direction: column; gap: 16px; }
+
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.brand { display: flex; align-items: baseline; gap: 8px; }
+.brand h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.brand span { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--brass); }
+
+.tabs {
+  display: grid; grid-template-columns: 1fr 1fr;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; padding: 4px; width: 100%;
+}
+.tab-btn {
+  min-height: 44px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--ink-dim);
+  font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.tab-btn.active { background: var(--surface-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--brass); }
+
+@media (min-width: 780px) {
+  .tabs { display: none; }
+  .panels { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 18px; align-items: start; }
+  .panel { display: flex !important; }
+}
+
+.panel {
+  display: none; flex-direction: column; gap: 14px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 22px; padding: 18px; box-shadow: var(--shadow);
+}
+.panel.active { display: flex; }
+
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.panel-title { margin: 0; font-size: 16px; font-weight: 700; }
+
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+select.ctrl {
+  flex: 1; min-width: 140px; min-height: 44px; padding: 0 12px;
+  background: var(--surface-2); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 12px;
+  font-family: inherit; font-size: 14px; font-weight: 600; outline: none;
+}
+
+.pill-toggle {
+  min-height: 44px; padding: 0 14px;
+  background: var(--surface-2); color: var(--ink-dim);
+  border: 1px solid var(--border); border-radius: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.pill-toggle.on { background: var(--brass-dim); color: var(--brass); border-color: var(--brass); }
+
+/* Mic Meter Gauge */
+.meter-box {
+  background: #100E0C; border: 1px solid var(--border); border-radius: 18px;
+  padding: 16px 14px 18px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.meter-box.in-tune {
+  border-color: var(--emerald);
+  box-shadow: 0 0 24px rgba(66, 214, 164, 0.22), inset 0 0 24px rgba(66, 214, 164, 0.06);
+}
+
+.gauge-svg { width: 100%; max-width: 340px; height: 150px; display: block; }
+
+.detected-note {
+  font-size: 62px; font-weight: 800; line-height: 1; letter-spacing: -0.02em;
+  color: var(--ink-dim); transition: color 0.15s ease;
+  margin-top: -8px;
+}
+.detected-note.flat, .detected-note.sharp { color: var(--brass); }
+.detected-note.in-tune { color: var(--emerald); }
+
+.detected-sub {
+  display: flex; align-items: center; gap: 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 14px; color: var(--ink-dim);
+}
+.status-chip {
+  min-height: 28px; padding: 4px 12px; border-radius: 999px;
+  font-size: 13px; font-weight: 700;
+  background: var(--surface-2); color: var(--ink-dim);
+}
+.status-chip.in-tune { background: var(--emerald-dim); color: var(--emerald); }
+.status-chip.flat { background: var(--brass-dim); color: var(--brass); }
+.status-chip.sharp { background: rgba(233, 107, 89, 0.18); color: #FF9A8B; }
+
+.mic-btn {
+  width: 100%; min-height: 54px; border: 0; border-radius: 16px;
+  background: var(--emerald); color: #0F1412;
+  font-family: inherit; font-size: 16px; font-weight: 800; cursor: pointer;
+  box-shadow: 0 6px 20px rgba(66, 214, 164, 0.25);
+}
+.mic-btn.active { background: var(--coral); color: #fff; box-shadow: 0 6px 20px rgba(233, 107, 89, 0.3); }
+
+/* String Reference Buttons */
+.strings-grid {
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px;
+}
+.str-btn {
+  min-height: 56px; padding: 6px 4px; border-radius: 12px;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--ink);
+  cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+}
+.str-btn .snum { font-size: 10px; color: var(--ink-dim); font-family: ui-monospace, monospace; }
+.str-btn .snote { font-size: 18px; font-weight: 800; }
+.str-btn.target { border-color: var(--brass); background: var(--brass-dim); color: var(--brass); }
+.str-btn.matched { border-color: var(--emerald); background: var(--emerald-dim); color: var(--emerald); }
+.str-btn.target .snum, .str-btn.matched .snum { color: inherit; opacity: 0.85; }
+
+.err-box {
+  display: none; padding: 10px 12px; border-radius: 12px;
+  background: rgba(233, 107, 89, 0.14); border: 1px solid var(--coral);
+  color: #FFD2CB; font-size: 13px; line-height: 1.45;
+}
+
+.hint { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ink-dim); text-align: center; }
+
+/* Metronome */
+.bpm-screen {
+  background: #100E0C; border: 1px solid var(--border); border-radius: 16px;
+  padding: 18px 14px 16px; display: flex; flex-direction: column; align-items: center; gap: 14px;
+}
+.bpm-val-row { display: flex; align-items: baseline; gap: 8px; }
+.bpm-num { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 58px; font-weight: 700; line-height: 1; }
+.bpm-unit { font-size: 16px; color: var(--brass); font-weight: 700; letter-spacing: 0.08em; }
+.beat-dots { display: flex; gap: 12px; min-height: 26px; align-items: center; }
+.beat-dot { width: 18px; height: 18px; border-radius: 999px; background: #2C2620; border: 1px solid var(--border); transition: transform 0.06s ease; }
+.beat-dot.accent { background: var(--brass); border-color: var(--brass); transform: scale(1.36); box-shadow: 0 0 18px rgba(232,168,73,0.85); }
+.beat-dot.sub { background: var(--emerald); border-color: var(--emerald); transform: scale(1.22); box-shadow: 0 0 14px rgba(66,214,164,0.75); }
+
+.bpm-slider { -webkit-appearance: none; appearance: none; width: 100%; height: 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
+.bpm-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 28px; height: 28px; border-radius: 999px; background: var(--brass); border: 3px solid #141210; cursor: pointer; }
+
+.nudge-row, .sig-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; }
+.nudge-btn, .sig-btn {
+  min-height: 44px; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface-2); color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.sig-btn { color: var(--ink-dim); }
+.sig-btn.active { border-color: var(--brass); background: var(--brass-dim); color: var(--brass); }
+
+.metro-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.play-btn { min-height: 54px; border: 0; border-radius: 16px; background: var(--brass); color: #141210; font-family: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
+.play-btn.running { background: var(--coral); color: #fff; }
+.tap-btn { min-height: 54px; border: 1px solid var(--brass); border-radius: 16px; background: var(--brass-dim); color: var(--brass); font-family: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+
+.presets-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.preset-chip {
+  min-height: 38px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px;
+  background: #100E0C; color: var(--ink); font-family: ui-monospace, monospace; font-size: 13px; cursor: pointer;
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <h1>기타 마이크 튜너 & 메트로놈</h1>
+      <span id="refBadge">A=440Hz</span>
+    </div>
+    <button class="pill-toggle" id="refToggle" type="button">440 Hz</button>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="tuner">마이크 튜너</button>
+    <button class="tab-btn" data-tab="metro">메트로놈</button>
+  </nav>
+
+  <main class="panels">
+    <!-- LIVE MIC TUNER -->
+    <section class="panel active" id="panel-tuner">
+      <div class="panel-head">
+        <h2 class="panel-title">실시간 마이크 튜너</h2>
+        <select class="ctrl" id="tuningSelect" style="flex:0 0 auto;min-width:170px;">
+          <option value="standard">스탠다드 (E A D G B E)</option>
+          <option value="dropd">드롭 D (D A D G B E)</option>
+          <option value="halfdown">반음 내림 (Eb)</option>
+          <option value="openg">오픈 G</option>
+          <option value="dadgad">DADGAD</option>
+        </select>
+      </div>
+
+      <div class="err-box" id="errBox"></div>
+
+      <div class="meter-box" id="meterBox">
+        <svg class="gauge-svg" viewBox="0 0 320 150" aria-hidden="true">
+          <!-- Arc background -->
+          <path d="M 35 130 A 125 125 0 0 1 285 130" fill="none" stroke="#2D2620" stroke-width="14" stroke-linecap="round"/>
+          <!-- Sweet spot emerald arc (-5 to +5 cents approx) -->
+          <path d="M 146 6 A 125 125 0 0 1 174 6" fill="none" stroke="#42D6A4" stroke-width="14" stroke-linecap="round" opacity="0.9"/>
+          <!-- Ticks -->
+          <g id="ticks" stroke="#6E6256" stroke-width="2"></g>
+          <text x="26" y="146" fill="#A89C8E" font-size="11" font-family="monospace">-50</text>
+          <text x="156" y="28" fill="#42D6A4" font-size="11" font-weight="bold" font-family="monospace" text-anchor="middle">0</text>
+          <text x="272" y="146" fill="#A89C8E" font-size="11" font-family="monospace">+50</text>
+          <!-- Needle -->
+          <g id="needle" transform="rotate(0 160 130)">
+            <line x1="160" y1="130" x2="160" y2="22" stroke="#E8A849" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="160" cy="130" r="8" fill="#F5EFE6" stroke="#141210" stroke-width="2"/>
+          </g>
+        </svg>
+
+        <div class="detected-note" id="detNote">—</div>
+        <div class="detected-sub">
+          <span id="detFreq">— Hz</span>
+          <span id="detCents">0 ¢</span>
+        </div>
+        <div class="status-chip" id="statusChip">마이크 시작 버튼을 눌러 주세요</div>
+      </div>
+
+      <button class="mic-btn" id="micBtn" type="button">마이크 튜너 시작</button>
+
+      <div class="strings-grid" id="stringsGrid"></div>
+
+      <p class="hint">줄 버튼을 탭하면 <strong>기준음도 재생</strong>됩니다. 자동 모드에서는 가장 가까운 줄을 자동으로 잡고, HTTPS(GitHub Pages) 또는 localhost에서 마이크가 작동합니다.</p>
+    </section>
+
+    <!-- METRONOME -->
+    <section class="panel" id="panel-metro">
+      <div class="panel-head">
+        <h2 class="panel-title">메트로놈</h2>
+        <select class="ctrl" id="soundSelect" style="flex:0 0 auto;min-width:118px;">
+          <option value="wood">우드블록</option>
+          <option value="click">샤프 클릭</option>
+          <option value="beep">소프트 비프</option>
+        </select>
+      </div>
+
+      <div class="bpm-screen">
+        <div class="bpm-val-row">
+          <div class="bpm-num" id="bpmDisplay">90</div>
+          <div class="bpm-unit">BPM</div>
+        </div>
+        <div class="beat-dots" id="beatDots"></div>
+        <input class="bpm-slider" id="bpmSlider" type="range" min="40" max="220" value="90">
+        <div class="nudge-row">
+          <button class="nudge-btn" data-delta="-5" type="button">-5</button>
+          <button class="nudge-btn" data-delta="-1" type="button">-1</button>
+          <button class="nudge-btn" data-delta="1" type="button">+1</button>
+          <button class="nudge-btn" data-delta="5" type="button">+5</button>
+        </div>
+      </div>
+
+      <div class="sig-row">
+        <button class="sig-btn" data-sig="2" type="button">2/4</button>
+        <button class="sig-btn" data-sig="3" type="button">3/4</button>
+        <button class="sig-btn active" data-sig="4" type="button">4/4</button>
+        <button class="sig-btn" data-sig="6" type="button">6/8</button>
+      </div>
+
+      <div class="metro-controls">
+        <button class="tap-btn" id="tapBtn" type="button">탭 템포</button>
+        <button class="play-btn" id="playBtn" type="button">시작</button>
+      </div>
+
+      <div class="presets-grid" id="presetsGrid"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+(() => {
+  // Draw gauge ticks
+  const ticksG = document.getElementById('ticks');
+  for (let c = -50; c <= 50; c += 10) {
+    const angle = (c / 50) * 78; // degrees
+    const rad = (angle - 90) * Math.PI / 180;
+    const r1 = c === 0 ? 105 : 111;
+    const r2 = 122;
+    const x1 = 160 + r1 * Math.cos(rad), y1 = 130 + r1 * Math.sin(rad);
+    const x2 = 160 + r2 * Math.cos(rad), y2 = 130 + r2 * Math.sin(rad);
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', x1); line.setAttribute('y1', y1);
+    line.setAttribute('x2', x2); line.setAttribute('y2', y2);
+    if (c === 0) { line.setAttribute('stroke', '#42D6A4'); line.setAttribute('stroke-width', '3'); }
+    ticksG.appendChild(line);
+  }
+
+  // Tabs
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      const t = b.dataset.tab;
+      document.querySelectorAll('.tab-btn').forEach(x => x.classList.toggle('active', x === b));
+      document.getElementById('panel-tuner').classList.toggle('active', t === 'tuner');
+      document.getElementById('panel-metro').classList.toggle('active', t === 'metro');
+    });
+  });
+
+  const TUNINGS = {
+    standard: [{s:6,n:'E2',m:40},{s:5,n:'A2',m:45},{s:4,n:'D3',m:50},{s:3,n:'G3',m:55},{s:2,n:'B3',m:59},{s:1,n:'E4',m:64}],
+    dropd:    [{s:6,n:'D2',m:38},{s:5,n:'A2',m:45},{s:4,n:'D3',m:50},{s:3,n:'G3',m:55},{s:2,n:'B3',m:59},{s:1,n:'E4',m:64}],
+    halfdown: [{s:6,n:'Eb2',m:39},{s:5,n:'Ab2',m:44},{s:4,n:'Db3',m:49},{s:3,n:'Gb3',m:54},{s:2,n:'Bb3',m:58},{s:1,n:'Eb4',m:63}],
+    openg:    [{s:6,n:'D2',m:38},{s:5,n:'G2',m:43},{s:4,n:'D3',m:50},{s:3,n:'G3',m:55},{s:2,n:'B3',m:59},{s:1,n:'D4',m:62}],
+    dadgad:   [{s:6,n:'D2',m:38},{s:5,n:'A2',m:45},{s:4,n:'D3',m:50},{s:3,n:'G3',m:55},{s:2,n:'A3',m:57},{s:1,n:'D4',m:62}],
+  };
+
+  let refHz = 440;
+  let currentTuning = 'standard';
+  let lockedIdx = -1; // -1 = auto
+  let audioCtx = null;
+  let micStream = null;
+  let analyser = null;
+  let buf = null;
+  let rafId = null;
+  let smoothedCents = 0;
+
+  const refToggle = document.getElementById('refToggle');
+  const refBadge = document.getElementById('refBadge');
+  const tuningSelect = document.getElementById('tuningSelect');
+  const stringsGrid = document.getElementById('stringsGrid');
+  const micBtn = document.getElementById('micBtn');
+  const errBox = document.getElementById('errBox');
+  const meterBox = document.getElementById('meterBox');
+  const needle = document.getElementById('needle');
+  const detNote = document.getElementById('detNote');
+  const detFreq = document.getElementById('detFreq');
+  const detCents = document.getElementById('detCents');
+  const statusChip = document.getElementById('statusChip');
+
+  function getCtx() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  function midiToFreq(m) { return refHz * Math.pow(2, (m - 69) / 12); }
+
+  function playPluck(freq) {
+    const ctx = getCtx();
+    const dur = 2.0, sr = ctx.sampleRate, len = Math.floor(sr * dur);
+    const ab = ctx.createBuffer(1, len, sr);
+    const out = ab.getChannelData(0);
+    const period = Math.max(2, Math.round(sr / freq));
+    const ring = new Float32Array(period);
+    for (let i = 0; i < period; i++) ring[i] = Math.random() * 2 - 1;
+    let p = 0;
+    for (let i = 0; i < len; i++) {
+      const np = (p + 1) % period;
+      out[i] = ring[p];
+      ring[p] = 0.995 * 0.5 * (ring[p] + ring[np]);
+      p = np;
+    }
+    const src = ctx.createBufferSource(); src.buffer = ab;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.55, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    src.connect(g); g.connect(ctx.destination);
+    src.start(); src.stop(ctx.currentTime + dur);
+  }
+
+  function renderStrings(matchedIdx = -1) {
+    stringsGrid.innerHTML = '';
+    TUNINGS[currentTuning].forEach((it, idx) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'str-btn' + (lockedIdx === idx ? ' target' : '') + (matchedIdx === idx ? ' matched' : '');
+      b.innerHTML = `<span class="snum">${it.s}번</span><span class="snote">${it.n.replace(/[0-9]/g,'')}</span>`;
+      b.addEventListener('click', () => {
+        playPluck(midiToFreq(it.m));
+        lockedIdx = (lockedIdx === idx) ? -1 : idx;
+        renderStrings();
+      });
+      stringsGrid.appendChild(b);
+    });
+  }
+
+  refToggle.addEventListener('click', () => {
+    refHz = refHz === 440 ? 432 : 440;
+    refToggle.textContent = refHz + ' Hz';
+    refToggle.classList.toggle('on', refHz !== 440);
+    refBadge.textContent = 'A=' + refHz + 'Hz';
+  });
+
+  tuningSelect.addEventListener('change', () => {
+    currentTuning = tuningSelect.value;
+    lockedIdx = -1;
+    renderStrings();
+  });
+
+  // Autocorrelation pitch detector with parabolic interpolation
+  function detectPitch(timeBuf, sampleRate) {
+    const n = timeBuf.length;
+    let rms = 0;
+    for (let i = 0; i < n; i++) rms += timeBuf[i] * timeBuf[i];
+    rms = Math.sqrt(rms / n);
+    if (rms < 0.015) return -1;
+
+    // Trim low-amplitude edges
+    let start = 0, end = n - 1;
+    const thr = 0.2;
+    for (let i = 0; i < n / 2; i++) if (Math.abs(timeBuf[i]) < thr) { start = i; break; }
+    for (let i = 1; i < n / 2; i++) if (Math.abs(timeBuf[n - i]) < thr) { end = n - i; break; }
+    const slice = timeBuf.subarray(start, end);
+    const sz = slice.length;
+    if (sz < 256) return -1;
+
+    const minLag = Math.floor(sampleRate / 420); // ~G#4
+    const maxLag = Math.min(sz - 2, Math.floor(sampleRate / 65)); // ~C2
+    const c = new Float32Array(maxLag + 1);
+    for (let lag = minLag; lag <= maxLag; lag++) {
+      let sum = 0;
+      for (let i = 0; i < sz - lag; i++) sum += slice[i] * slice[i + lag];
+      c[lag] = sum;
+    }
+
+    let bestLag = -1, bestVal = 0;
+    for (let lag = minLag + 1; lag < maxLag; lag++) {
+      if (c[lag] > bestVal && c[lag] > c[lag - 1] && c[lag] >= c[lag + 1]) {
+        bestVal = c[lag];
+        bestLag = lag;
+      }
+    }
+    if (bestLag <= 0) return -1;
+
+    // Parabolic interpolation
+    const x1 = c[bestLag - 1], x2 = c[bestLag], x3 = c[bestLag + 1];
+    const denom = 2 * (x1 - 2 * x2 + x3);
+    const shift = denom !== 0 ? (x1 - x3) / denom : 0;
+    return sampleRate / (bestLag + shift);
+  }
+
+  function updateMeter() {
+    if (!analyser) return;
+    analyser.getFloatTimeDomainData(buf);
+    const freq = detectPitch(buf, audioCtx.sampleRate);
+    if (freq > 55 && freq < 450) {
+      const arr = TUNINGS[currentTuning];
+      let targetIdx = lockedIdx;
+      if (targetIdx < 0) {
+        let bestD = Infinity;
+        arr.forEach((it, i) => {
+          const d = Math.abs(1200 * Math.log2(freq / midiToFreq(it.m)));
+          if (d < bestD) { bestD = d; targetIdx = i; }
+        });
+      }
+      const target = arr[targetIdx];
+      const tFreq = midiToFreq(target.m);
+      let cents = 1200 * Math.log2(freq / tFreq);
+      cents = Math.max(-50, Math.min(50, cents));
+      smoothedCents += (cents - smoothedCents) * 0.28;
+
+      const angle = (smoothedCents / 50) * 78;
+      needle.setAttribute('transform', `rotate(${angle.toFixed(1)} 160 130)`);
+      detNote.textContent = target.n;
+      detFreq.textContent = freq.toFixed(1) + ' Hz';
+      detCents.textContent = (smoothedCents >= 0 ? '+' : '') + Math.round(smoothedCents) + ' ¢';
+
+      const inTune = Math.abs(smoothedCents) <= 4;
+      const isFlat = smoothedCents < -4;
+      meterBox.classList.toggle('in-tune', inTune);
+      detNote.className = 'detected-note ' + (inTune ? 'in-tune' : isFlat ? 'flat' : 'sharp');
+      statusChip.className = 'status-chip ' + (inTune ? 'in-tune' : isFlat ? 'flat' : 'sharp');
+      statusChip.textContent = inTune ? '딱 맞았어요! ✓' : isFlat ? '낮아요 · 조금 감아 주세요 ↑' : '높아요 · 조금 풀어 주세요 ↓';
+      renderStrings(inTune ? targetIdx : -1);
+    }
+    rafId = requestAnimationFrame(updateMeter);
+  }
+
+  async function toggleMic() {
+    errBox.style.display = 'none';
+    if (micStream) {
+      micStream.getTracks().forEach(t => t.stop());
+      micStream = null; analyser = null;
+      cancelAnimationFrame(rafId);
+      micBtn.textContent = '마이크 튜너 시작';
+      micBtn.classList.remove('active');
+      statusChip.className = 'status-chip';
+      statusChip.textContent = '마이크 중지됨';
+      meterBox.classList.remove('in-tune');
+      return;
+    }
+    try {
+      const ctx = getCtx();
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      });
+      const src = ctx.createMediaStreamSource(micStream);
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 4096;
+      src.connect(analyser);
+      buf = new Float32Array(analyser.fftSize);
+      micBtn.textContent = '마이크 중지';
+      micBtn.classList.add('active');
+      statusChip.textContent = '기타 줄을 한 번 튕겨 보세요!';
+      updateMeter();
+    } catch (e) {
+      errBox.style.display = 'block';
+      errBox.textContent = '마이크 권한이 차단되었거나 HTTPS 환경이 아닙니다. GitHub Pages 또는 Chrome에서 열어 마이크를 허용해 주세요. (' + e.message + ')';
+    }
+  }
+  micBtn.addEventListener('click', toggleMic);
+  renderStrings();
+
+  // ===== Metronome =====
+  let bpm = 90, beatsPerBar = 4, clickSound = 'wood';
+  let isRunning = false, currentBeat = 0, nextNoteTime = 0, schedTimer = null;
+  const bpmDisplay = document.getElementById('bpmDisplay');
+  const bpmSlider = document.getElementById('bpmSlider');
+  const beatDots = document.getElementById('beatDots');
+  const playBtn = document.getElementById('playBtn');
+  const tapBtn = document.getElementById('tapBtn');
+  const soundSelect = document.getElementById('soundSelect');
+  const presetsGrid = document.getElementById('presetsGrid');
+
+  function renderDots() {
+    beatDots.innerHTML = '';
+    for (let i = 0; i < beatsPerBar; i++) {
+      const d = document.createElement('div'); d.className = 'beat-dot'; beatDots.appendChild(d);
+    }
+  }
+  function setBpm(v) {
+    bpm = Math.min(220, Math.max(40, Math.round(v)));
+    bpmDisplay.textContent = bpm; bpmSlider.value = bpm;
+  }
+  function playClick(time, isAccent) {
+    const ctx = getCtx();
+    if (clickSound === 'wood') {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = 'triangle';
+      const base = isAccent ? 980 : 660;
+      osc.frequency.setValueAtTime(base, time);
+      osc.frequency.exponentialRampToValueAtTime(base * 0.48, time + 0.045);
+      g.gain.setValueAtTime(0.0001, time);
+      g.gain.linearRampToValueAtTime(isAccent ? 0.65 : 0.42, time + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.001, time + 0.06);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(time); osc.stop(time + 0.065);
+    } else if (clickSound === 'click') {
+      const len = Math.floor(ctx.sampleRate * 0.025);
+      const ab = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = ab.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+      const s = ctx.createBufferSource(); s.buffer = ab;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = isAccent ? 2800 : 1900; bp.Q.value = 3;
+      const g = ctx.createGain(); g.gain.value = isAccent ? 1.1 : 0.68;
+      s.connect(bp); bp.connect(g); g.connect(ctx.destination); s.start(time);
+    } else {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = 'sine'; osc.frequency.value = isAccent ? 1046.5 : 698.46;
+      g.gain.setValueAtTime(0.0001, time);
+      g.gain.linearRampToValueAtTime(isAccent ? 0.35 : 0.2, time + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.001, time + 0.09);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(time); osc.stop(time + 0.095);
+    }
+  }
+  function scheduler() {
+    const ctx = getCtx();
+    while (nextNoteTime < ctx.currentTime + 0.12) {
+      const b = currentBeat;
+      const t = nextNoteTime;
+      playClick(t, b === 0);
+      const delay = Math.max(0, (t - ctx.currentTime) * 1000);
+      setTimeout(() => {
+        if (!isRunning) return;
+        Array.from(beatDots.children).forEach((el, i) => {
+          el.classList.remove('accent', 'sub');
+          if (i === b) el.classList.add(b === 0 ? 'accent' : 'sub');
+        });
+      }, delay);
+      nextNoteTime += beatsPerBar === 6 ? (60 / bpm) * 0.5 : (60 / bpm);
+      currentBeat = (currentBeat + 1) % beatsPerBar;
+    }
+  }
+  playBtn.addEventListener('click', () => {
+    if (isRunning) {
+      isRunning = false; clearInterval(schedTimer);
+      playBtn.textContent = '시작'; playBtn.classList.remove('running');
+      Array.from(beatDots.children).forEach(el => el.classList.remove('accent', 'sub'));
+    } else {
+      const ctx = getCtx();
+      isRunning = true; currentBeat = 0; nextNoteTime = ctx.currentTime + 0.04;
+      schedTimer = setInterval(scheduler, 25);
+      playBtn.textContent = '멈춤'; playBtn.classList.add('running');
+    }
+  });
+  bpmSlider.addEventListener('input', () => setBpm(Number(bpmSlider.value)));
+  document.querySelectorAll('.nudge-btn').forEach(b => b.addEventListener('click', () => setBpm(bpm + Number(b.dataset.delta))));
+  document.querySelectorAll('.sig-btn').forEach(b => b.addEventListener('click', () => {
+    beatsPerBar = Number(b.dataset.sig); currentBeat = 0;
+    document.querySelectorAll('.sig-btn').forEach(x => x.classList.toggle('active', x === b));
+    renderDots();
+  }));
+  soundSelect.addEventListener('change', () => clickSound = soundSelect.value);
+  let taps = [];
+  tapBtn.addEventListener('click', () => {
+    const now = performance.now();
+    if (taps.length && now - taps[taps.length - 1] > 2200) taps = [];
+    taps.push(now); if (taps.length > 6) taps.shift();
+    if (taps.length >= 2) {
+      let sum = 0; for (let i = 1; i < taps.length; i++) sum += taps[i] - taps[i - 1];
+      setBpm(60000 / (sum / (taps.length - 1)));
+    }
+    playClick(getCtx().currentTime, true);
+  });
+  [72, 90, 110, 128, 145].forEach(p => {
+    const c = document.createElement('button'); c.type = 'button'; c.className = 'preset-chip'; c.textContent = p + ' BPM';
+    c.addEventListener('click', () => setBpm(p)); presetsGrid.appendChild(c);
+  });
+  renderDots();
+})();
+</script>
+</body>
+</html>
