@@ -2872,7 +2872,7 @@
         const fallback = () => {
           if (settled) return;
           settled = true;
-          fallbackCopy(finish);
+          fallbackCopy(done);
         };
         if (navigator.clipboard && navigator.clipboard.writeText) {
           try {
