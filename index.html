@@ -1617,7 +1617,7 @@
     </footer>
   </div>
 
-  <div id="appToast" class="app-toast" role="status" aria-live="polite">링크가 복사됐어요!</div>
+  <div id="appToast" class="app-toast" role="status" aria-live="polite"></div>
 
   <script>
     (() => {
@@ -2863,10 +2863,32 @@
 
       function copyShareLink() {
         const done = () => showToast("링크가 복사됐어요!");
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          done();
+        };
+        const fallback = () => {
+          if (settled) return;
+          settled = true;
+          fallbackCopy(finish);
+        };
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(SHARE_DATA.url).then(done).catch(() => fallbackCopy(done));
+          try {
+            const p = navigator.clipboard.writeText(SHARE_DATA.url);
+            if (p && typeof p.then === "function") {
+              p.then(finish).catch(fallback);
+            } else {
+              finish();
+            }
+            // 권한 응답이 오지 않을 때도 복사 폴백이 막히지 않도록
+            setTimeout(fallback, 700);
+          } catch (_) {
+            fallback();
+          }
         } else {
-          fallbackCopy(done);
+          fallback();
         }
       }
 
