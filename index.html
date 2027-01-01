@@ -2922,5 +2922,12 @@
       resetTunerReadout("마이크 튜너 시작 버튼을 누르거나 기준음을 선택하세요");
     })();
   </script>
+  <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+    });
+  }
+  </script>
 </body>
 </html>

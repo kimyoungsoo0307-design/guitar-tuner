@@ -3,6 +3,7 @@
   "short_name": "기타튜너",
   "description": "마이크 음정 감지 & 메트로놈 웹앱",
   "lang": "ko",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
