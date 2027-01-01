@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>기타 튜너 &amp; 메트로놈</title>
+  <meta name="theme-color" content="#0a0d12" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="기타튜너" />
   <style>
     :root {
       --bg-base: #0a0d12;
@@ -122,6 +129,10 @@
       margin-top: 1px;
     }
 
+    .brand > div {
+      min-width: 0;
+    }
+
     .header-badge {
       display: inline-flex;
       align-items: center;
@@ -134,6 +145,113 @@
       color: var(--text-secondary);
       font-family: var(--font-mono);
       flex-shrink: 0;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .share-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.10);
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      color: #7dd3fc;
+      font-family: var(--font-sans);
+      font-size: 0.72rem;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .share-btn:hover {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.6);
+    }
+
+    .share-btn:active {
+      transform: scale(0.94);
+    }
+
+    .share-btn:focus-visible {
+      outline: 2px solid var(--accent-blue);
+      outline-offset: 2px;
+    }
+
+    .share-btn svg {
+      flex-shrink: 0;
+    }
+
+    .app-toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(26px + env(safe-area-inset-bottom, 0px));
+      transform: translate(-50%, 12px);
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(16, 22, 32, 0.95);
+      border: 1px solid rgba(34, 197, 94, 0.5);
+      color: #d1fae5;
+      font-size: 0.82rem;
+      font-weight: 600;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 1000;
+      white-space: nowrap;
+    }
+
+    .app-toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    @media (max-width: 430px) {
+      .header-top {
+        gap: 8px;
+      }
+
+      .brand {
+        gap: 8px;
+      }
+
+      .brand-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+      }
+
+      .brand-title {
+        font-size: 0.96rem;
+      }
+
+      .brand-sub {
+        font-size: 0.68rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .header-badge {
+        padding: 5px 8px;
+        font-size: 0.66rem;
+      }
+
+      .share-btn {
+        padding: 6px 9px;
+        font-size: 0.7rem;
+      }
     }
 
     .top-tabs {
@@ -1182,7 +1300,19 @@
             <div class="brand-sub">듀얼 튜닝 &amp; 정밀 박자 연습 도구</div>
           </div>
         </div>
-        <div class="header-badge" title="기준 피치">A4 = 440Hz</div>
+        <div class="header-actions">
+          <div class="header-badge" title="기준 피치">A4 = 440Hz</div>
+          <button id="shareBtn" class="share-btn" type="button" aria-label="앱 링크 공유" title="링크 공유">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="18" cy="5" r="3"></circle>
+              <circle cx="6" cy="12" r="3"></circle>
+              <circle cx="18" cy="19" r="3"></circle>
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+            </svg>
+            <span>공유</span>
+          </button>
+        </div>
       </div>
 
       <nav class="top-tabs" role="tablist" aria-label="기능 선택">
@@ -1486,6 +1616,8 @@
       단축키: <span class="kbd">Space</span> 메트로놈 시작/정지 · <span class="kbd">T</span> 탭 템포 · 어두운 연습실 최적화 다크 UI
     </footer>
   </div>
+
+  <div id="appToast" class="app-toast" role="status" aria-live="polite">링크가 복사됐어요!</div>
 
   <script>
     (() => {
@@ -2690,6 +2822,69 @@
           handleTapTempo();
         }
       });
+
+      /* =========================================================
+         Share (Web Share API -> clipboard fallback)
+      ========================================================= */
+      const SHARE_DATA = {
+        title: "기타 튜너 & 메트로놈",
+        text: "마이크 음정 감지 & 메트로놈 웹앱",
+        url: "https://kimyoungsoo0307-design.github.io/guitar-tuner/"
+      };
+      let toastTimerId = null;
+
+      function showToast(message) {
+        const toast = document.getElementById("appToast");
+        if (!toast) return;
+        toast.textContent = message;
+        toast.classList.add("show");
+        clearTimeout(toastTimerId);
+        toastTimerId = setTimeout(() => toast.classList.remove("show"), 2200);
+      }
+
+      function fallbackCopy(onDone) {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = SHARE_DATA.url;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.top = "-1000px";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand("copy");
+          document.body.removeChild(ta);
+          if (ok) onDone();
+          else showToast("주소를 길게 눌러 복사해 주세요");
+        } catch (_) {
+          showToast("주소를 길게 눌러 복사해 주세요");
+        }
+      }
+
+      function copyShareLink() {
+        const done = () => showToast("링크가 복사됐어요!");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(SHARE_DATA.url).then(done).catch(() => fallbackCopy(done));
+        } else {
+          fallbackCopy(done);
+        }
+      }
+
+      const shareBtnEl = document.getElementById("shareBtn");
+      if (shareBtnEl) {
+        shareBtnEl.addEventListener("click", async () => {
+          if (navigator.share) {
+            try {
+              await navigator.share(SHARE_DATA);
+            } catch (err) {
+              // 공유 시트를 사용자가 닫은 경우는 조용히 무시
+              if (err && err.name !== "AbortError") copyShareLink();
+            }
+          } else {
+            copyShareLink();
+          }
+        });
+      }
 
       /* =========================================================
          Init
